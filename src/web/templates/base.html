@@ -1,0 +1,472 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{% block title %}Polymarket 智能追踪{% endblock %}</title>
+
+    <!-- Bootstrap 5 CSS -->
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet">
+    <!-- Bootstrap Icons -->
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.2/font/bootstrap-icons.css" rel="stylesheet">
+    <!-- Chart.js -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+
+    <style>
+        :root {
+            --primary-color: #4f46e5;
+            --primary-light: #6366f1;
+            --success-color: #10b981;
+            --warning-color: #f59e0b;
+            --danger-color: #ef4444;
+            --info-color: #3b82f6;
+            --bg-color: #f8fafc;
+            --sidebar-bg: #ffffff;
+            --card-bg: #ffffff;
+            --text-primary: #1e293b;
+            --text-secondary: #64748b;
+            --border-color: #e2e8f0;
+        }
+
+        body {
+            background-color: var(--bg-color);
+            color: var(--text-primary);
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+        }
+
+        .sidebar {
+            background-color: var(--sidebar-bg);
+            min-height: 100vh;
+            position: fixed;
+            width: 240px;
+            padding: 1.5rem 1rem;
+            border-right: 1px solid var(--border-color);
+            box-shadow: 2px 0 5px rgba(0,0,0,0.02);
+        }
+
+        .sidebar .nav-link {
+            color: var(--text-secondary);
+            padding: 0.75rem 1rem;
+            border-radius: 8px;
+            margin-bottom: 4px;
+            transition: all 0.2s;
+            font-weight: 500;
+        }
+
+        .sidebar .nav-link:hover {
+            background-color: #f1f5f9;
+            color: var(--primary-color);
+        }
+
+        .sidebar .nav-link.active {
+            background-color: var(--primary-color);
+            color: white;
+        }
+
+        .sidebar .nav-link i {
+            margin-right: 10px;
+            font-size: 1.1rem;
+        }
+
+        .main-content {
+            margin-left: 240px;
+            padding: 2rem;
+            min-height: 100vh;
+        }
+
+        .card {
+            background-color: var(--card-bg);
+            border: 1px solid var(--border-color);
+            border-radius: 12px;
+            box-shadow: 0 1px 3px rgba(0,0,0,0.04);
+        }
+
+        .card-header {
+            background-color: transparent;
+            border-bottom: 1px solid var(--border-color);
+            padding: 1rem 1.25rem;
+            font-weight: 600;
+        }
+
+        .stat-card {
+            padding: 1.5rem;
+            border-radius: 12px;
+            transition: transform 0.2s, box-shadow 0.2s;
+        }
+
+        .stat-card:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 4px 12px rgba(0,0,0,0.08);
+        }
+
+        .stat-card .stat-icon {
+            width: 52px;
+            height: 52px;
+            border-radius: 12px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 1.5rem;
+        }
+
+        .stat-card .stat-value {
+            font-size: 1.75rem;
+            font-weight: 700;
+            margin: 0;
+            color: var(--text-primary);
+        }
+
+        .stat-card .stat-label {
+            color: var(--text-secondary);
+            font-size: 0.875rem;
+            margin: 0;
+            font-weight: 500;
+        }
+
+        .table {
+            color: var(--text-primary);
+            margin-bottom: 0;
+        }
+
+        .table thead th {
+            background-color: #f8fafc;
+            border-color: var(--border-color);
+            color: var(--text-secondary);
+            font-weight: 600;
+            font-size: 0.8rem;
+            text-transform: uppercase;
+            letter-spacing: 0.03em;
+            padding: 0.875rem 1rem;
+        }
+
+        .table tbody td {
+            border-color: var(--border-color);
+            vertical-align: middle;
+            padding: 0.875rem 1rem;
+        }
+
+        .table-hover tbody tr:hover {
+            background-color: #f8fafc;
+        }
+
+        .badge-score {
+            padding: 0.4rem 0.75rem;
+            border-radius: 6px;
+            font-weight: 600;
+            font-size: 0.8rem;
+        }
+
+        .score-high { background-color: #fef2f2; color: #dc2626; }
+        .score-medium { background-color: #fffbeb; color: #d97706; }
+        .score-low { background-color: #f0fdf4; color: #16a34a; }
+
+        .alert-level-1 { background-color: #fef2f2; color: #dc2626; }
+        .alert-level-2 { background-color: #fffbeb; color: #d97706; }
+        .alert-level-3 { background-color: #eff6ff; color: #2563eb; }
+
+        .tag {
+            display: inline-block;
+            padding: 0.25rem 0.6rem;
+            border-radius: 6px;
+            font-size: 0.75rem;
+            margin-right: 4px;
+            margin-bottom: 4px;
+            background-color: #f1f5f9;
+            color: var(--text-secondary);
+            font-weight: 500;
+        }
+
+        .address-link {
+            color: var(--primary-color);
+            text-decoration: none;
+            font-family: 'Monaco', 'Consolas', monospace;
+            font-size: 0.85rem;
+        }
+
+        .address-link:hover {
+            text-decoration: underline;
+            color: var(--primary-light);
+        }
+
+        .status-badge {
+            padding: 0.35rem 0.75rem;
+            border-radius: 20px;
+            font-size: 0.75rem;
+            font-weight: 600;
+        }
+
+        .status-running { background-color: #dcfce7; color: #16a34a; }
+        .status-stopped { background-color: #fee2e2; color: #dc2626; }
+
+        .chart-container {
+            position: relative;
+            height: 280px;
+        }
+
+        .logo {
+            font-size: 1.1rem;
+            font-weight: 700;
+            color: var(--primary-color);
+            margin-bottom: 2rem;
+            padding: 0 0.5rem;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .logo i {
+            font-size: 1.5rem;
+        }
+
+        .btn-primary {
+            background-color: var(--primary-color);
+            border-color: var(--primary-color);
+            border-radius: 8px;
+            font-weight: 500;
+        }
+
+        .btn-primary:hover {
+            background-color: var(--primary-light);
+            border-color: var(--primary-light);
+        }
+
+        .btn-outline-primary {
+            border-color: var(--primary-color);
+            color: var(--primary-color);
+            border-radius: 8px;
+            font-weight: 500;
+        }
+
+        .btn-outline-primary:hover {
+            background-color: var(--primary-color);
+            border-color: var(--primary-color);
+        }
+
+        .form-control, .form-select {
+            border-color: var(--border-color);
+            border-radius: 8px;
+            padding: 0.5rem 0.875rem;
+        }
+
+        .form-control:focus, .form-select:focus {
+            border-color: var(--primary-color);
+            box-shadow: 0 0 0 3px rgba(79, 70, 229, 0.1);
+        }
+
+        .pagination .page-link {
+            border-color: var(--border-color);
+            color: var(--text-primary);
+            border-radius: 6px;
+            margin: 0 2px;
+        }
+
+        .pagination .page-item.active .page-link {
+            background-color: var(--primary-color);
+            border-color: var(--primary-color);
+        }
+
+        .pagination .page-link:hover {
+            background-color: #f1f5f9;
+            border-color: var(--border-color);
+            color: var(--primary-color);
+        }
+
+        .page-title {
+            font-size: 1.5rem;
+            font-weight: 700;
+            color: var(--text-primary);
+            margin-bottom: 1.5rem;
+        }
+
+        .section-divider {
+            height: 1px;
+            background-color: var(--border-color);
+            margin: 1.5rem 0;
+        }
+
+        .system-status {
+            background-color: #f8fafc;
+            border-radius: 8px;
+            padding: 1rem;
+            margin-top: 1rem;
+        }
+
+        .system-status-title {
+            font-size: 0.75rem;
+            text-transform: uppercase;
+            letter-spacing: 0.05em;
+            color: var(--text-secondary);
+            margin-bottom: 0.75rem;
+            font-weight: 600;
+        }
+
+        @media (max-width: 768px) {
+            .sidebar {
+                width: 100%;
+                position: relative;
+                min-height: auto;
+            }
+
+            .main-content {
+                margin-left: 0;
+            }
+        }
+    </style>
+    {% block extra_css %}{% endblock %}
+</head>
+<body>
+    <div class="d-flex">
+        <!-- 侧边栏 -->
+        <nav class="sidebar">
+            <div class="logo">
+                <i class="bi bi-graph-up-arrow"></i>
+                <span>智能钱包追踪</span>
+            </div>
+
+            <ul class="nav flex-column">
+                <li class="nav-item">
+                    <a class="nav-link {% if request.url.path == '/' %}active{% endif %}" href="/">
+                        <i class="bi bi-speedometer2"></i>
+                        数据概览
+                    </a>
+                </li>
+                <li class="nav-item">
+                    <a class="nav-link {% if '/wallets' in request.url.path %}active{% endif %}" href="/wallets">
+                        <i class="bi bi-wallet2"></i>
+                        聪明钱包
+                    </a>
+                </li>
+                <li class="nav-item">
+                    <a class="nav-link {% if '/alerts' in request.url.path %}active{% endif %}" href="/alerts">
+                        <i class="bi bi-bell"></i>
+                        预警记录
+                    </a>
+                </li>
+                <li class="nav-item">
+                    <a class="nav-link {% if '/markets' in request.url.path %}active{% endif %}" href="/markets">
+                        <i class="bi bi-bar-chart-line"></i>
+                        热门市场
+                    </a>
+                </li>
+            </ul>
+
+            <div class="system-status">
+                <div class="system-status-title">系统状态</div>
+                <div id="system-status">
+                    <div class="d-flex align-items-center mb-2">
+                        <span class="status-badge status-stopped" id="scanner-status">扫描器: 停止</span>
+                    </div>
+                    <div class="d-flex align-items-center">
+                        <span class="status-badge status-stopped" id="monitor-status">监控器: 停止</span>
+                    </div>
+                </div>
+            </div>
+        </nav>
+
+        <!-- 主内容区 -->
+        <main class="main-content flex-grow-1">
+            {% block content %}{% endblock %}
+        </main>
+    </div>
+
+    <!-- Bootstrap JS -->
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/js/bootstrap.bundle.min.js"></script>
+
+    <script>
+        // 通用工具函数
+        const Utils = {
+            formatNumber(num) {
+                if (num >= 1000000) return (num / 1000000).toFixed(1) + 'M';
+                if (num >= 1000) return (num / 1000).toFixed(1) + 'K';
+                return num.toFixed(0);
+            },
+
+            formatMoney(num) {
+                return '$' + this.formatNumber(num);
+            },
+
+            formatAddress(addr) {
+                if (!addr) return '';
+                return addr.slice(0, 6) + '...' + addr.slice(-4);
+            },
+
+            formatTime(isoString) {
+                if (!isoString) return '-';
+                const date = new Date(isoString);
+                return date.toLocaleString('zh-CN', {
+                    month: '2-digit',
+                    day: '2-digit',
+                    hour: '2-digit',
+                    minute: '2-digit'
+                });
+            },
+
+            getScoreClass(score) {
+                if (score >= 80) return 'score-high';
+                if (score >= 60) return 'score-medium';
+                return 'score-low';
+            },
+
+            getAlertLevelClass(level) {
+                return `alert-level-${level}`;
+            },
+
+            getAlertLevelText(level) {
+                const texts = {1: '一级', 2: '二级', 3: '三级'};
+                return texts[level] || level;
+            },
+
+            getTagDisplay(tag) {
+                const tagMap = {
+                    'ultra_new': '🔥 超新',
+                    'new': '✨ 新钱包',
+                    'sniper': '🎯 狙击手',
+                    'whale': '🐋 大户',
+                    'mega_whale': '💎 巨鲸',
+                    'high_win_rate': '🏆 高胜率',
+                    'flash_trader': '⚡ 闪电',
+                    'prophet': '🔮 先知'
+                };
+                return tagMap[tag] || tag;
+            },
+
+            getSideText(side) {
+                if (side === 'BUY') return '买入';
+                if (side === 'SELL') return '卖出';
+                return side || '-';
+            }
+        };
+
+        // 更新系统状态
+        async function updateSystemStatus() {
+            try {
+                const response = await fetch('/api/stats');
+                const data = await response.json();
+
+                const scannerStatus = document.getElementById('scanner-status');
+                const monitorStatus = document.getElementById('monitor-status');
+
+                if (scannerStatus) {
+                    scannerStatus.className = 'status-badge ' + (data.scanner_running ? 'status-running' : 'status-stopped');
+                    scannerStatus.textContent = '扫描器: ' + (data.scanner_running ? '运行中' : '已停止');
+                }
+
+                if (monitorStatus) {
+                    monitorStatus.className = 'status-badge ' + (data.monitor_running ? 'status-running' : 'status-stopped');
+                    monitorStatus.textContent = '监控器: ' + (data.monitor_running ? '运行中' : '已停止');
+                }
+            } catch (error) {
+                console.error('更新系统状态失败:', error);
+            }
+        }
+
+        // 页面加载时更新状态
+        document.addEventListener('DOMContentLoaded', () => {
+            updateSystemStatus();
+            setInterval(updateSystemStatus, 30000);
+        });
+    </script>
+
+    {% block extra_js %}{% endblock %}
+</body>
+</html>

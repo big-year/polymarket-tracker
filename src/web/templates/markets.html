@@ -1,0 +1,188 @@
+{% extends "base.html" %}
+
+{% block title %}热门市场 - Polymarket 智能追踪{% endblock %}
+
+{% block content %}
+<div class="container-fluid">
+    <div class="d-flex justify-content-between align-items-center mb-4">
+        <h1 class="page-title">热门市场</h1>
+        <div class="d-flex gap-2">
+            <input type="text" class="form-control" id="search-input"
+                   placeholder="搜索市场..." style="width: 250px;">
+        </div>
+    </div>
+
+    <!-- 市场列表 -->
+    <div class="card">
+        <div class="card-body p-0">
+            <div class="table-responsive">
+                <table class="table table-hover mb-0">
+                    <thead>
+                        <tr>
+                            <th style="width: 50%">市场</th>
+                            <th>YES 价格</th>
+                            <th>交易量</th>
+                            <th>流动性</th>
+                            <th>操作</th>
+                        </tr>
+                    </thead>
+                    <tbody id="markets-body">
+                        <tr>
+                            <td colspan="5" class="text-center py-4">
+                                <div class="spinner-border spinner-border-sm text-primary" role="status"></div>
+                                <span class="ms-2 text-secondary">加载中...</span>
+                            </td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- 持仓者弹窗 -->
+<div class="modal fade" id="holdersModal" tabindex="-1">
+    <div class="modal-dialog modal-lg">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title">
+                    <i class="bi bi-people me-2"></i>持仓大户
+                </h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+                <p class="text-secondary mb-3" id="holders-market-title"></p>
+                <div class="table-responsive">
+                    <table class="table table-hover mb-0">
+                        <thead>
+                            <tr>
+                                <th>#</th>
+                                <th>地址</th>
+                                <th>持仓量</th>
+                            </tr>
+                        </thead>
+                        <tbody id="holders-body">
+                            <tr>
+                                <td colspan="3" class="text-center py-4">
+                                    <div class="spinner-border spinner-border-sm text-primary" role="status"></div>
+                                    <span class="ms-2 text-secondary">加载中...</span>
+                                </td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+    let allMarkets = [];
+    let searchTimeout = null;
+
+    async function loadMarkets(keyword = '') {
+        try {
+            const params = new URLSearchParams({ limit: 100 });
+            if (keyword) params.append('keyword', keyword);
+
+            const response = await fetch(`/api/markets?${params}`);
+            const data = await response.json();
+
+            allMarkets = data.items;
+            renderMarkets(allMarkets);
+        } catch (error) {
+            console.error('加载市场列表失败:', error);
+            document.getElementById('markets-body').innerHTML =
+                '<tr><td colspan="5" class="text-center py-4 text-danger">加载失败</td></tr>';
+        }
+    }
+
+    function renderMarkets(markets) {
+        const tbody = document.getElementById('markets-body');
+
+        if (markets.length === 0) {
+            tbody.innerHTML = '<tr><td colspan="5" class="text-center py-4 text-secondary">暂无市场数据</td></tr>';
+            return;
+        }
+
+        tbody.innerHTML = markets.map(market => `
+            <tr>
+                <td>
+                    <div class="fw-medium">${market.question}</div>
+                    <small class="text-secondary">ID: ${Utils.formatAddress(market.condition_id)}</small>
+                </td>
+                <td>
+                    <span class="badge ${market.yes_price >= 0.5 ? 'bg-success' : 'bg-secondary'}">
+                        ${market.yes_price ? (market.yes_price * 100).toFixed(1) + '%' : '-'}
+                    </span>
+                </td>
+                <td>${Utils.formatMoney(market.volume)}</td>
+                <td>${Utils.formatMoney(market.liquidity)}</td>
+                <td>
+                    <button class="btn btn-sm btn-outline-primary"
+                            onclick="showHolders('${market.condition_id}', '${market.question.replace(/'/g, "\\'")}')">
+                        <i class="bi bi-people"></i> 持仓者
+                    </button>
+                </td>
+            </tr>
+        `).join('');
+    }
+
+    async function showHolders(conditionId, marketTitle) {
+        const modal = new bootstrap.Modal(document.getElementById('holdersModal'));
+        document.getElementById('holders-market-title').textContent = marketTitle;
+        document.getElementById('holders-body').innerHTML = `
+            <tr>
+                <td colspan="3" class="text-center py-4">
+                    <div class="spinner-border spinner-border-sm text-primary" role="status"></div>
+                    <span class="ms-2 text-secondary">加载中...</span>
+                </td>
+            </tr>
+        `;
+        modal.show();
+
+        try {
+            const response = await fetch(`/api/market/${conditionId}/holders?limit=20`);
+            const data = await response.json();
+
+            const tbody = document.getElementById('holders-body');
+
+            if (data.items.length === 0) {
+                tbody.innerHTML = '<tr><td colspan="3" class="text-center py-4 text-secondary">暂无持仓者数据</td></tr>';
+                return;
+            }
+
+            tbody.innerHTML = data.items.map((holder, index) => `
+                <tr>
+                    <td>${index + 1}</td>
+                    <td>
+                        <a href="/wallet/${holder.address}" class="address-link">
+                            ${holder.address}
+                        </a>
+                    </td>
+                    <td>${Utils.formatMoney(holder.position_size)}</td>
+                </tr>
+            `).join('');
+        } catch (error) {
+            console.error('加载持仓者失败:', error);
+            document.getElementById('holders-body').innerHTML =
+                '<tr><td colspan="3" class="text-center py-4 text-danger">加载失败</td></tr>';
+        }
+    }
+
+    // 搜索处理 (防抖)
+    document.getElementById('search-input').addEventListener('input', (e) => {
+        clearTimeout(searchTimeout);
+        searchTimeout = setTimeout(() => {
+            loadMarkets(e.target.value);
+        }, 300);
+    });
+
+    // 初始化
+    document.addEventListener('DOMContentLoaded', () => {
+        loadMarkets();
+    });
+</script>
+{% endblock %}

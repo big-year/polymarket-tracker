@@ -1,0 +1,665 @@
+以下是针对 Polymarket Gamma API **`List Events`** 接口的完整技术手册说明。
+
+---
+
+### 1. 基础信息 (Endpoint Information)
+
+* **API 端口名称**: List Events
+* **请求地址**: `https://gamma-api.polymarket.com/events`
+* **请求方法**: `GET`
+* **数据格式**: `application/json`
+* **接口用途**: 批量获取事件（Event）列表。事件是市场的集合容器，通常用于展示专题话题（如：某个体育联赛的所有比赛、大选专题等）。
+
+---
+
+### 2. 请求参数 (Query Parameters)
+
+| 参数名称 | 类型 | 是否必选 | 说明 |
+| --- | --- | --- | --- |
+| `id` | `integer` | 否 | 通过事件唯一 ID 过滤。 |
+| `slug` | `string` | 否 | 通过 URL 标识符过滤（例如 `presidential-election-2024`）。 |
+| `active` | `boolean` | 否 | 是否仅返回处于活跃状态的事件。 |
+| `archived` | `boolean` | 否 | 是否包含已归档的旧事件。 |
+| `closed` | `boolean` | 否 | 是否返回已关闭交易的事件。 |
+| `order` | `string` | 否 | 排序字段。可选值：`id`, `title`, `start_date`, `priority`, `volume` 等。 |
+| `ascending` | `boolean` | 否 | 是否升序排列。`true` 为升序，`false` 为降序。 |
+| `limit` | `integer` | 否 | 返回记录的最大数量（分页限制）。 |
+| `offset` | `integer` | 否 | 分页偏移量，用于获取下一页数据。 |
+| `tag_id` | `integer` | 否 | 按特定的标签 ID 筛选事件。 |
+
+---
+
+### 3. 返回结构 (Response Schema)
+
+返回值为 **Event 对象的数组 `Array<Object>**`。
+
+#### Event 对象定义：
+
+| 字段名称 | 类型 | 说明 |
+| --- | --- | --- |
+| `id` | `integer` | 事件的唯一标识符。 |
+| `title` | `string` | 事件标题（例如：2024年总统大选）。 |
+| `description` | `string` | 事件的详细规则说明或背景介绍。 |
+| `slug` | `string` | 唯一短链接标识符，用于 Web 端跳转。 |
+| `image` | `string` | 该事件的背景大图 URL。 |
+| `icon` | `string` | 该事件的图标（Icon）URL。 |
+| `active` | `boolean` | 事件当前是否活跃。 |
+| `closed` | `boolean` | 事件是否已关闭。 |
+| `archived` | `boolean` | 事件是否已归档。 |
+| `priority` | `integer` | 展示优先级（数字越大通常排名越靠前）。 |
+| `restricted` | `boolean` | 是否受地区访问限制。 |
+| `start_date` | `string` | 事件开始时间（ISO 8601 格式）。 |
+| `end_date` | `string` | 事件结束时间（ISO 8601 格式）。 |
+| `category` | `string` | 所属大类名称（例如：Politics）。 |
+| `tags` | `array` | 包含该事件关联的标签对象（包含 `id`, `name` 等）。 |
+| **`markets`** | `array` | **核心嵌套字段**。包含该事件下所有具体 Market 的简化对象列表。 |
+
+#### `markets` 嵌套对象简表：
+
+| 字段名称 | 类型 | 说明 |
+| --- | --- | --- |
+| `id` | `integer` | 市场的唯一 ID。 |
+| `question` | `string` | 市场的预测问题（例如：特朗普会赢吗？）。 |
+| `condition_id` | `string` | 链上唯一识别码。 |
+| `outcomes` | `array` | 结果选项（如 `["Yes", "No"]`）。 |
+| `outcomePrices` | `array` | 对应选项的当前价格（即市场预测概率）。 |
+| `clobTokenIds` | `array` | 关联的订单簿 Token ID，用于交易。 |
+| `volume` | `string` | 该市场的累计交易额。 |
+| `liquidity` | `string` | 该市场的当前流动性深度。 |
+
+---
+
+### 4. 数据层级参考
+
+该接口返回的数据结构遵循：
+**Event (大事件)** -> **Markets (多个盘口)** -> **Outcomes/Tokens (具体选项及价格)**
+
+
+
+以下是针对 Polymarket Gamma API **`Get Event by ID`** 接口的完整技术手册说明。
+
+该接口与 `List Events` 的区别在于，它是一个**精确查询**接口，用于获取单个特定事件的详尽数据，包括该事件下所有市场的完整元数据。
+
+---
+
+### 1. 基础信息 (Endpoint Information)
+
+* **API 端口名称**: Get Event by ID
+* **请求地址**: `https://gamma-api.polymarket.com/events/{id}`
+* **请求方法**: `GET`
+* **数据格式**: `application/json`
+* **接口用途**: 通过唯一的事件 ID 获取该事件的详细信息及关联的所有市场列表。
+
+---
+
+### 2. 请求参数 (Path Parameters)
+
+该接口主要通过 URL 路径参数进行操作，不依赖复杂的 Query String。
+
+| 参数名称 | 位置 | 类型 | 是否必选 | 说明 |
+| --- | --- | --- | --- | --- |
+| **`id`** | Path | `integer` | **是** | 事件的唯一标识符（由 `List Events` 接口获得）。 |
+
+---
+
+### 3. 返回结构 (Response Schema)
+
+返回值为一个 **Event 详情对象 (Object)**。
+
+#### Event 对象核心字段：
+
+| 字段名称 | 类型 | 说明 |
+| --- | --- | --- |
+| **`id`** | `integer` | 事件的唯一标识符。 |
+| **`title`** | `string` | 事件的标题。 |
+| **`description`** | `string` | 事件的详细规则说明（通常支持 Markdown 格式）。 |
+| **`slug`** | `string` | 用于生成的 URL 唯一短链接标识符。 |
+| **`image`** | `string` | 事件大图封面 URL。 |
+| **`icon`** | `string` | 事件小图标 URL。 |
+| **`active`** | `boolean` | 事件当前是否处于活跃交易状态。 |
+| **`closed`** | `boolean` | 事件是否已关闭。 |
+| **`archived`** | `boolean` | 事件是否已归档。 |
+| **`volume`** | `string` | 该事件下所有市场的总交易量累计值。 |
+| **`liquidity`** | `string` | 该事件下所有市场的总流动性累计值。 |
+| **`priority`** | `integer` | 展示优先级。 |
+| **`category`** | `string` | 所属大分类名称。 |
+| **`tags`** | `array` | 关联的标签列表（每个元素包含 `id` 和 `name`）。 |
+| **`markets`** | `array` | **(关键)** 该事件包含的所有 Market 对象的完整列表。 |
+
+#### `markets` 数组中各对象的字段：
+
+| 字段名称 | 类型 | 说明 |
+| --- | --- | --- |
+| `id` | `integer` | 市场 ID。 |
+| `question` | `string` | 该市场具体预测的问题。 |
+| `condition_id` | `string` | 链上合约唯一识别码。 |
+| `slug` | `string` | 市场层级的短链接标识符。 |
+| `outcomes` | `array` | 结果选项名称列表（如 `["Yes", "No"]`）。 |
+| `outcomePrices` | `array` | 对应结果的当前实时价格（0-1 之间）。 |
+| `clobTokenIds` | `array` | 该市场关联的订单簿 Token ID（交易必备）。 |
+| `rewards` | `object` | 如果该市场有流动性奖励信息，会在此展示。 |
+| `ready` | `boolean` | 市场是否已准备就绪。 |
+| `active` | `boolean` | 市场当前是否可交易。 |
+
+---
+
+### 4. 使用逻辑要点
+
+1. **从列表到详情**:
+在构建应用时，通常先用 `List Events` 渲染列表界面，当用户点击某个特定项目时，再通过 `Get Event by ID` 获取更细致的 `description`（规则）和 `markets`（具体盘口价格）。
+2. **交易准备**:
+如果你需要下单，必须通过此接口（或 Market 相关接口）获取 `clobTokenIds`，这是在 Polymarket CLOB（订单簿）上进行交易的核心参数。
+3. **价格实时性**:
+`outcomePrices` 反映了调用接口那一刻的最新市场成交价，适合用于展示实时的获胜概率。
+
+**请问您是否需要我继续为您整理 Market（市场）层级的特定 API 说明？**
+
+
+这是对 Polymarket Gamma API **`Get Event Tags`** 接口的完整技术手册说明。
+
+该接口主要用于获取平台定义的**标签（Tags）**字典。这些标签用于对事件进行细分（如“Politics”、“Crypto”、“Pop Culture”等），是构建分类搜索和侧边栏导航的核心数据。
+
+---
+
+### 1. 基础信息 (Endpoint Information)
+
+* **API 端口名称**: Get Event Tags
+* **请求地址**: `https://gamma-api.polymarket.com/tags`
+* **请求方法**: `GET`
+* **数据格式**: `application/json`
+* **接口用途**: 检索系统内定义的标签列表，常用于过滤事件或在 UI 中展示分类菜单。
+
+---
+
+### 2. 请求参数 (Query Parameters)
+
+该接口支持标准的集合查询参数。
+
+| 参数名称 | 类型 | 是否必选 | 说明 |
+| --- | --- | --- | --- |
+| **`id`** | `integer` | 否 | 通过特定标签 ID 进行查询。 |
+| **`slug`** | `string` | 否 | 通过标签的唯一短链接标识符（如 `politics`）过滤。 |
+| **`active`** | `boolean` | 否 | 是否仅显示当前有关联活跃市场的标签。 |
+| **`limit`** | `integer` | 否 | 分页限制，返回记录的最大数量。 |
+| **`offset`** | `integer` | 否 | 分页偏移量。 |
+| **`order`** | `string` | 否 | 排序字段（常用：`name`, `id`）。 |
+| **`ascending`** | `boolean` | 否 | 是否升序排列。 |
+
+---
+
+### 3. 返回结构 (Response Schema)
+
+返回值为 **Tag 对象的数组 `Array<Object>**`。
+
+#### Tag 对象字段定义：
+
+| 字段名称 | 类型 | 说明 |
+| --- | --- | --- |
+| **`id`** | `integer` | 标签的唯一数字 ID。 |
+| **`name`** | `string` | 标签的名称（如："Politics", "2024 Election"）。 |
+| **`slug`** | `string` | 标签的 URL 友好标识符（用于 `List Events` 接口的过滤）。 |
+| **`label`** | `string` | 前端显示的描述性标签。 |
+| **`active`** | `boolean` | 标签当前是否生效。 |
+| **`force_hide`** | `boolean` | 系统是否强制在前端 UI 中隐藏该标签。 |
+| **`createdAt`** | `string` | 记录创建时间（ISO 8601）。 |
+| **`updatedAt`** | `string` | 记录最后更新时间（ISO 8601）。 |
+
+---
+
+### 4. 使用逻辑要点
+
+1. **多级过滤**:
+在调用 `List Events` 接口时，你可以使用从此接口获得的 `id`（通过 `tag_id` 参数）或 `slug` 来精确筛选特定话题下的事件。
+2. **导航构建**:
+如果你正在开发 Bot，可以利用此接口动态生成分类按钮。通过检查 `active: true` 且 `force_hide: false`，可以确保用户只看到有实际内容的分类。
+3. **与 Sports 接口的区别**:
+`/sports` 接口侧重于体育竞赛及其层级，而 `/tags` 接口更为通用，涵盖了从政治、商业到科学等所有非体育类和跨类别的逻辑分类。
+
+这是对 Polymarket Gamma API **`Get Event by Slug`** 接口的完整技术手册说明。
+
+该接口的功能与 `Get Event by ID` 基本一致，唯一的区别在于它使用 **Slug**（URL 友好的字符串标识符）作为查询键。这在处理从网页 URL 直接跳转到 Bot 详情页的场景中非常实用。
+
+---
+
+### 1. 基础信息 (Endpoint Information)
+
+* **API 端口名称**: Get Event by Slug
+* **请求地址**: `https://gamma-api.polymarket.com/events/slug/{slug}`
+* **请求方法**: `GET`
+* **数据格式**: `application/json`
+* **接口用途**: 通过事件的唯一 Slug 字符串获取该事件的详尽数据。常用于从 Polymarket 官网链接中提取标识符并查询对应数据。
+
+---
+
+### 2. 请求参数 (Path Parameters)
+
+| 参数名称 | 位置 | 类型 | 是否必选 | 说明 |
+| --- | --- | --- | --- | --- |
+| **`slug`** | Path | `string` | **是** | 事件的唯一短链接标识符（例如：`presidential-election-2024`）。 |
+
+---
+
+### 3. 返回结构 (Response Schema)
+
+返回值为一个 **Event 详情对象 (Object)**。
+
+#### Event 对象核心字段：
+
+| 字段名称 | 类型 | 说明 |
+| --- | --- | --- |
+| **`id`** | `integer` | 事件的唯一数字 ID。 |
+| **`title`** | `string` | 事件的标题。 |
+| **`description`** | `string` | 事件的详细规则说明或背景介绍。 |
+| **`slug`** | `string` | 该事件的 Slug 标识符（即请求中所用的字符串）。 |
+| **`image`** | `string` | 事件大图封面 URL。 |
+| **`icon`** | `string` | 事件小图标 URL。 |
+| **`active`** | `boolean` | 事件当前是否活跃。 |
+| **`closed`** | `boolean` | 事件是否已关闭。 |
+| **`volume`** | `string` | 该事件下所有市场的累计总交易量。 |
+| **`liquidity`** | `string` | 该事件下所有市场的总流动性。 |
+| **`category`** | `string` | 所属大分类名称。 |
+| **`tags`** | `array` | 关联的标签列表。 |
+| **`markets`** | `array` | **(关键)** 该事件包含的所有 Market 详细对象列表。 |
+
+#### `markets` 数组内对象的关键字段：
+
+| 字段名称 | 类型 | 说明 |
+| --- | --- | --- |
+| `id` | `integer` | 市场 ID。 |
+| `question` | `string` | 该市场的预测问题。 |
+| `condition_id` | `string` | 链上合约唯一识别码。 |
+| `outcomes` | `array` | 结果选项（如 `["Yes", "No"]`）。 |
+| `outcomePrices` | `array` | 对应结果的当前实时价格（概率）。 |
+| `clobTokenIds` | `array` | 订单簿交易所需的 Token ID。 |
+| `active` | `boolean` | 市场当前是否可交易。 |
+
+---
+
+这是对 Polymarket Gamma API **`List Markets`** 接口的完整技术手册说明。
+
+这是开发中**最核心、最频繁使用**的接口。它直接返回具体的“盘口”（Market）信息，包括实时价格、交易量、链上合约 ID 等交易必备数据。
+
+---
+
+### 1. 基础信息 (Endpoint Information)
+
+* **API 端口名称**: List Markets
+* **请求地址**: `https://gamma-api.polymarket.com/markets`
+* **请求方法**: `GET`
+* **数据格式**: `application/json`
+* **接口用途**: 批量检索预测市场列表。支持极强的搜索、排序和过滤功能，是实现“搜索市场”、“热门盘口列表”等功能的数据源。
+
+---
+
+### 2. 请求参数 (Query Parameters)
+
+该接口支持非常细致的过滤条件：
+
+| 参数名称 | 类型 | 是否必选 | 说明 |
+| --- | --- | --- | --- |
+| **`id`** | `integer` | 否 | 精确查询特定 Market ID。 |
+| **`condition_id`** | `string` | 否 | 按链上合约的唯一识别码过滤。 |
+| **`active`** | `boolean` | 否 | 是否仅显示活跃（未结算）的市场。 |
+| **`closed`** | `boolean` | 否 | 是否包含已关闭交易的市场。 |
+| **`tag_id`** | `integer` | 否 | 按标签 ID 筛选市场。 |
+| **`event_id`** | `integer` | 否 | 获取特定事件（Event）下的所有市场。 |
+| **`order`** | `string` | 否 | 排序字段（常用：`volume`, `liquidity`, `end_date`, `created_at`）。 |
+| **`ascending`** | `boolean` | 否 | 是否升序。通常查询热门市场时设为 `false`。 |
+| **`limit`** | `integer` | 否 | 分页限制（最大返回数量）。 |
+| **`offset`** | `integer` | 否 | 分页偏移量。 |
+
+---
+
+### 3. 返回结构 (Response Schema)
+
+返回值为 **Market 对象的数组 `Array<Object>**`。
+
+#### Market 对象核心字段：
+
+| 字段名称 | 类型 | 说明 |
+| --- | --- | --- |
+| **`id`** | `integer` | 市场唯一数字 ID。 |
+| **`question`** | `string` | 预测的问题内容（如："Trump to win 2024?"）。 |
+| **`condition_id`** | `string` | **关键：** 链上结算用的唯一标识符。 |
+| **`slug`** | `string` | 该市场的 URL 唯一标识符。 |
+| **`outcomes`** | `array` | 结果选项数组（如 `["Yes", "No"]`）。 |
+| **`outcomePrices`** | `array` | **核心：** 对应结果的实时价格/概率（字符串数组，如 `["0.55", "0.45"]`）。 |
+| **`clobTokenIds`** | `array` | **核心：** 订单簿交易所需的两个（或多个）Token 的唯一 ID。 |
+| **`volume`** | `string` | 该市场的累计总交易额（美元）。 |
+| **`liquidity`** | `string` | 该市场的当前流动性深度（美元）。 |
+| **`end_date`** | `string` | 市场预定的结束/预测时间。 |
+| **`image`** | `string` | 市场关联的图标或背景图 URL。 |
+| **`active`** | `boolean` | 市场当前是否正在交易。 |
+| **`closed`** | `boolean` | 市场交易是否已停止。 |
+| **`archived`** | `boolean` | 是否已归档。 |
+| **`group_id`** | `integer` | 所属组 ID（对于多元市场，用于关联多个盘口）。 |
+| **`category`** | `string` | 所属分类名称。 |
+
+---
+
+### 4. 使用逻辑要点
+
+1. **价格实时性**:
+`outcomePrices` 的顺序与 `outcomes` 一一对应。比如 `outcomes` 是 `["Yes", "No"]`，那么 `outcomePrices[0]` 就是 Yes 的价格。
+2. **交易跳转**:
+如果你在做交易 Bot，`clobTokenIds` 是必不可少的。在下单 API 中，你需要明确指定买入哪一个 Token ID。
+3. **搜索逻辑**:
+该接口主要用于直接根据关键词或分类获取盘口。如果你需要按专题展示（如“大选专题”），建议先调用 `/events` 接口。
+4. **数据量控制**:
+由于 Polymarket 市场非常多，建议调用时务必带上 `active=true` 和 `order=-volume`（按交易量降序），以保证返回的是最有价值的数据。
+
+---
+
+这是对 Polymarket Gamma API **`Get Market by ID`** 接口的完整技术手册说明。
+
+该接口用于获取**单个特定市场**的全部详细数据。与 `List Markets` 相比，它通常用于进入特定市场的“详情页”，能返回更完整的元数据。
+
+---
+
+### 1. 基础信息 (Endpoint Information)
+
+* **API 端口名称**: Get Market by ID
+* **请求地址**: `https://gamma-api.polymarket.com/markets/{id}`
+* **请求方法**: `GET`
+* **数据格式**: `application/json`
+* **接口用途**: 通过唯一市场 ID（数字）精确获取该市场的详情。
+
+---
+
+### 2. 请求参数 (Path Parameters)
+
+| 参数名称 | 位置 | 类型 | 是否必选 | 说明 |
+| --- | --- | --- | --- | --- |
+| **`id`** | Path | `integer` | **是** | 市场的唯一数字标识符（例如 `217424`）。 |
+
+---
+
+### 3. 返回结构 (Response Schema)
+
+返回值为一个 **Market 详情对象 (Object)**。
+
+#### Market 对象核心字段：
+
+| 字段名称 | 类型 | 说明 |
+| --- | --- | --- |
+| **`id`** | `integer` | 市场唯一数字 ID。 |
+| **`question`** | `string` | 该市场的预测问题内容。 |
+| **`condition_id`** | `string` | **核心：** 链上合约唯一识别码（32字节十六进制字符串）。 |
+| **`slug`** | `string` | 市场在网页端的唯一标识字符串。 |
+| **`description`** | `string` | 市场的详细规则、结算条件和说明文本。 |
+| **`outcomes`** | `array` | 结果选项（如 `["Yes", "No"]` 或具体名单）。 |
+| **`outcomePrices`** | `array` | **实时价格：** 每个选项对应的当前交易价格（概率）。 |
+| **`clobTokenIds`** | `array` | **交易核心：** 对应每个结果的订单簿 Token ID。 |
+| **`volume`** | `string` | 该市场的累计总交易额（美元）。 |
+| **`liquidity`** | `string` | 该市场的当前流动性深度（美元）。 |
+| **`active`** | `boolean` | 市场当前是否正在交易。 |
+| **`closed`** | `boolean` | 市场是否已停止交易。 |
+| **`resolved`** | `boolean` | 市场是否已经结算完毕。 |
+| **`end_date`** | `string` | 市场预期的截止/结算时间。 |
+| **`event_id`** | `integer` | 该市场所属的大事件（Event）ID。 |
+| **`group_id`** | `integer` | 如果是关联盘口，所属的小组 ID。 |
+| **`image`** | `string` | 市场的图标或背景图 URL。 |
+| **`rewards`** | `object` | 包含流动性挖矿或其他奖励的详细配置（如有）。 |
+
+---
+
+### 4. 使用逻辑要点
+
+1. **结算状态检查**:
+在开发 Bot 时，如果你需要确认一个市场是否已经“出结果”，应重点检查 `resolved` 字段。
+2. **获取详细规则**:
+`List Markets` 接口通常不返回 `description`。如果你需要向用户展示某个市场的**结算细节**（比如“根据哪家媒体的数据结算”），必须调用此接口获取 `description`。
+3. **精准定位**:
+当你已经拥有 `id`（例如从用户的收藏列表或之前的搜索缓存中获取），使用此接口比重新调用 `List Markets` 过滤要更高效且数据更全。
+4. **价格与 Token 对应关系**:
+数组索引是严格对应的：`outcomes[0]` 的价格是 `outcomePrices[0]`，其交易 ID 是 `clobTokenIds[0]`。
+
+---
+
+这是对 Polymarket Gamma API **`Get Market Tags by ID`** 接口的完整技术手册说明。
+
+该接口专门用于查询**特定市场（Market）**所关联的所有**标签（Tags）**。这在进行精准分类显示或推荐相关市场时非常有用。
+
+---
+
+### 1. 基础信息 (Endpoint Information)
+
+* **API 端口名称**: Get Market Tags by ID
+* **请求地址**: `https://gamma-api.polymarket.com/markets/{id}/tags`
+* **请求方法**: `GET`
+* **数据格式**: `application/json`
+* **接口用途**: 获取某个具体市场（通过其 ID 指定）所属的所有标签列表。通过这些标签，你可以了解该市场的细分领域（如：某个政治市场属于“Donald Trump”标签或“2024 Election”标签）。
+
+---
+
+### 2. 请求参数 (Path Parameters)
+
+| 参数名称 | 位置 | 类型 | 是否必选 | 说明 |
+| --- | --- | --- | --- | --- |
+| **`id`** | Path | `integer` | **是** | 市场的唯一数字 ID。 |
+
+---
+
+### 3. 返回结构 (Response Schema)
+
+返回值为 **Tag 对象的数组 `Array<Object>**`。
+
+#### 每个 Tag 对象的字段定义：
+
+| 字段名称 | 类型 | 说明 |
+| --- | --- | --- |
+| **`id`** | `integer` | 标签的唯一标识符。 |
+| **`name`** | `string` | 标签的名称（例如："Crypto", "Politics", "NBA"）。 |
+| **`slug`** | `string` | 标签的 URL 友好标识符（用于 URL 拼接或过滤）。 |
+| **`label`** | `string` | 用于 UI 显示的标签文本。 |
+| **`active`** | `boolean` | 标签当前是否生效。 |
+| **`force_hide`** | `boolean` | 是否在官方前端强制隐藏。 |
+| **`createdAt`** | `string` | 标签创建的时间戳。 |
+| **`updatedAt`** | `string` | 标签最后更新的时间戳。 |
+
+---
+
+### 4. 使用逻辑要点
+
+1. **细粒度分类**:
+`/markets` 接口通常只返回一个主分类（Category），而通过这个 `/tags` 接口，你可以获得多个细分的维度。例如一个市场可能属于“体育”类，但通过此接口可以获取到“篮球”、“NBA”、“季后赛”等多个具体标签。
+2. **相关推荐逻辑**:
+在 Bot 中，当用户查看某个市场时，你可以提取这些 `Tag ID`，然后再次调用 `List Markets` 接口并传入 `tag_id` 参数，从而实现“猜你喜欢”或“相关预测市场”的推荐功能。
+3. **UI 渲染**:
+可以使用返回的 `label` 字段为每个市场在界面上渲染一组彩色标签，提高信息的直观性。
+
+---
+
+这是对 Polymarket Gamma API **`Get Market by Slug`** 接口的完整技术手册说明。
+
+该接口与 `Get Market by ID` 功能一致，但允许你使用 **Slug**（语义化的字符串标识符）来获取单个市场的详尽信息。这对于从 Polymarket 官网链接中直接解析并提取数据非常有用。
+
+---
+
+### 1. 基础信息 (Endpoint Information)
+
+* **API 端口名称**: Get Market by Slug
+* **请求地址**: `https://gamma-api.polymarket.com/markets/slug/{slug}`
+* **请求方法**: `GET`
+* **数据格式**: `application/json`
+* **接口用途**: 通过唯一的 Slug 字符串精确获取该市场的详情。
+
+---
+
+### 2. 请求参数 (Path Parameters)
+
+| 参数名称 | 位置 | 类型 | 是否必选 | 说明 |
+| --- | --- | --- | --- | --- |
+| **`slug`** | Path | `string` | **是** | 市场的唯一短链接标识符（例如：`will-donald-trump-win-the-2024-presidential-election`）。 |
+
+---
+
+### 3. 返回结构 (Response Schema)
+
+返回值为一个 **Market 详情对象 (Object)**。
+
+#### Market 对象核心字段：
+
+| 字段名称 | 类型 | 说明 |
+| --- | --- | --- |
+| **`id`** | `integer` | 市场唯一数字 ID。 |
+| **`question`** | `string` | 预测的问题内容。 |
+| **`condition_id`** | `string` | **核心：** 链上合约唯一识别码。 |
+| **`slug`** | `string` | 市场在网页端的唯一标识字符串（同请求参数）。 |
+| **`description`** | `string` | 详细的规则说明、结算来源和条件详情（支持 Markdown）。 |
+| **`outcomes`** | `array` | 结果选项数组（如 `["Yes", "No"]`）。 |
+| **`outcomePrices`** | `array` | **实时价格：** 对应每个结果的当前市场价格。 |
+| **`clobTokenIds`** | `array` | **交易核心：** 订单簿交易所需的 Token ID 列表。 |
+| **`volume`** | `string` | 该市场的累计交易额（美元）。 |
+| **`liquidity`** | `string` | 该市场的当前流动性。 |
+| **`active`** | `boolean` | 市场当前是否处于活跃交易状态。 |
+| **`closed`** | `boolean` | 交易是否已停止。 |
+| **`resolved`** | `boolean` | 结果是否已结算。 |
+| **`end_date`** | `string` | 市场预定的截止时间（ISO 8601）。 |
+| **`event_id`** | `integer` | 所属大事件（Event）的 ID。 |
+| **`image`** | `string` | 市场图标或背景图 URL。 |
+
+---
+
+### 4. 使用逻辑要点
+
+1. **解析外部链接**:
+当用户分享一个具体的盘口链接（如 `https://polymarket.com/event/will-trump-win`）到你的 Bot 时，你可以提取链接末尾的字符作为 `slug` 调用此接口。注意，Polymarket 的链接结构中有时 `event` 和 `market` 的 slug 是相同的。
+2. **获取完整上下文**:
+由于此接口返回完整的 `description`，它是向用户展示“这个市场到底怎么才算赢”的权威数据来源。
+3. **Token 映射**:
+与所有 Market 接口一样，`outcomes`、`outcomePrices` 和 `clobTokenIds` 的数组下标是严格对应的，这对于构建交易指令至关重要。
+
+---
+
+这是对 Polymarket Gamma API **`Get Public Profile by Wallet Address`** 接口的完整技术手册说明。
+
+该接口属于 **Profiles（个人资料）** 体系，主要用于获取某个特定钱包地址在 Polymarket 平台上的公开个人资料信息。这在开发“持仓分析”、“大户追踪”或“个人资产看板”功能时非常关键。
+
+---
+
+### 1. 基础信息 (Endpoint Information)
+
+* **API 端口名称**: Get Public Profile by Wallet Address
+* **请求地址**: `https://gamma-api.polymarket.com/profiles/{wallet_address}`
+* **请求方法**: `GET`
+* **数据格式**: `application/json`
+* **接口用途**: 通过加密货币钱包地址查询该用户的公开资料（如用户名、头像、简介等）。
+
+---
+
+### 2. 请求参数 (Path Parameters)
+
+| 参数名称 | 位置 | 类型 | 是否必选 | 说明 |
+| --- | --- | --- | --- | --- |
+| **`wallet_address`** | Path | `string` | **是** | 用户的钱包地址（通常是 0x 开头的以太坊/Polygon 地址）。 |
+
+---
+
+### 3. 返回结构 (Response Schema)
+
+返回值为一个 **Profile 个人资料对象 (Object)**。
+
+#### Profile 对象核心字段：
+
+| 字段名称 | 类型 | 说明 |
+| --- | --- | --- |
+| **`id`** | `string` | 用户的内部唯一标识符。 |
+| **`address`** | `string` | 用户的钱包地址。 |
+| **`displayName`** | `string` | 用户设置的显示名称（用户名）。 |
+| **`handle`** | `string` | 用户的唯一手柄（类似推特 ID，用于 URL）。 |
+| **`bio`** | `string` | 用户填写的个人简介。 |
+| **`image`** | `string` | 用户头像图片的 URL 链接。 |
+| **`banner`** | `string` | 用户个人主页背景图的 URL 链接。 |
+| **`isVerified`** | `boolean` | 是否为官方认证账户。 |
+| **`isBanned`** | `boolean` | 账户是否被禁用。 |
+| **`referralCode`** | `string` | 用户的邀请码。 |
+| **`lastSeen`** | `string` | 最后在线时间（ISO 8601）。 |
+| **`createdAt`** | `string` | 账户创建时间。 |
+| **`updatedAt`** | `string` | 资料最后更新时间。 |
+
+---
+
+### 4. 使用逻辑要点
+
+1. **用户身份识别**:
+在 Bot 中，当用户输入一个钱包地址进行查询时，你可以通过此接口先获取其 `displayName` 或 `handle`。如果该用户没有设置用户名，通常会返回地址的缩写。
+2. **大户/跟随交易追踪**:
+如果你在监控某些“巨鲸”的交易（通过链上数据或其他接口），你可以使用此接口美化前端显示，将枯燥的 `0x...` 地址替换为具体的用户名和头像。
+3. **社交属性构建**:
+如果你想让你的 Bot 具备社交功能（如：展示某个预测市场中持仓量最高的人是谁），该接口能提供最直观的用户身份信息。
+4. **注意**:
+该接口**不返回**用户的资产余额或具体持仓（Portfolio）。要获取持仓数据，通常需要配合 `CLOB API` 的结算接口或 `The Graph` 的链上查询服务。
+
+---
+
+这是对 Polymarket Gamma API **`Search Markets, Events, and Profiles`** 接口的完整技术手册说明。
+
+该接口是整个 Polymarket 平台的**通用搜索引擎**。它将“市场（Markets）”、“事件（Events）”和“个人资料（Profiles）”三个维度的搜索整合在一个接口中，非常适合用于实现 Bot 的全局搜索功能。
+
+---
+
+### 1. 基础信息 (Endpoint Information)
+
+* **API 端口名称**: Search Markets, Events, and Profiles
+* **请求地址**: `https://gamma-api.polymarket.com/search`
+* **请求方法**: `GET`
+* **数据格式**: `application/json`
+* **接口用途**: 全文搜索。用户输入一个关键词，接口会同时返回匹配的事件、具体盘口以及相关的用户资料。
+
+---
+
+### 2. 请求参数 (Query Parameters)
+
+| 参数名称 | 类型 | 是否必选 | 说明 |
+| --- | --- | --- | --- |
+| **`q`** | `string` | **是** | **搜索关键词**。支持空格分隔的多个词。 |
+| **`active`** | `boolean` | 否 | 是否仅搜索活跃的事件/市场。 |
+| **`limit`** | `integer` | 否 | 返回结果的最大数量。 |
+| **`offset`** | `integer` | 否 | 分页偏移量。 |
+
+---
+
+### 3. 返回结构 (Response Schema)
+
+返回值为一个 **包含三类结果的对象 (Object)**：
+
+#### (1) `events` 数组:
+
+匹配关键词的专题事件列表。
+
+* **主要字段**: `id`, `title`, `slug`, `image`, `active`, `category`。
+
+#### (2) `markets` 数组:
+
+匹配关键词的具体预测盘口列表。
+
+* **主要字段**: `id`, `question`, `condition_id`, `slug`, `outcomePrices` (当前赔率), `volume` (交易量), `active`。
+
+#### (3) `profiles` 数组:
+
+匹配关键词的用户资料列表（通过用户名或 Handle 匹配）。
+
+* **主要字段**: `id`, `address` (钱包地址), `displayName`, `handle`, `image`。
+
+---
+
+### 4. 使用逻辑要点
+
+1. **一键全局搜索**:
+在你的 Bot 中实现 `/search` 命令时，只需调用这一个接口，就可以告诉用户：“找到了 X 个专题，Y 个盘口，Z 个大神”。
+2. **关键词匹配范围**:
+* **Events**: 搜索标题和描述。
+* **Markets**: 搜索问题（Question）文本。
+* **Profiles**: 搜索显示名称（displayName）和手柄（handle）。
+
+
+3. **结果优先级**:
+通常情况下，`events` 结果最适合展示在最上方（作为专题入口），而 `markets` 结果最适合直接展示赔率供用户参考。
+4. **与 /markets 接口的区别**:
+* `/markets` 接口：更偏向于**结构化过滤**（如：获取交易量最高的前 20 个）。
+* `/search` 接口：更偏向于**关键词模糊匹配**（如：用户输入 "Trump" 找出所有相关内容）。
+
+
+
+---

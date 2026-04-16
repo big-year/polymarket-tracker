@@ -1,0 +1,337 @@
+{% extends "base.html" %}
+
+{% block title %}钱包详情 {{ address[:10] }}... - Polymarket 智能追踪{% endblock %}
+
+{% block content %}
+<div class="container-fluid">
+    <!-- 头部 -->
+    <div class="d-flex justify-content-between align-items-center mb-4">
+        <div>
+            <nav aria-label="breadcrumb">
+                <ol class="breadcrumb mb-1">
+                    <li class="breadcrumb-item"><a href="/wallets" class="text-decoration-none">聪明钱包</a></li>
+                    <li class="breadcrumb-item active">详情</li>
+                </ol>
+            </nav>
+            <h1 class="page-title mb-0">
+                <i class="bi bi-wallet2 me-2"></i>钱包详情
+            </h1>
+        </div>
+        <button class="btn btn-primary" onclick="refreshWallet()">
+            <i class="bi bi-arrow-clockwise me-1"></i>刷新数据
+        </button>
+    </div>
+
+    <!-- 加载状态 -->
+    <div id="loading-state" class="text-center py-5">
+        <div class="spinner-border text-primary" role="status"></div>
+        <p class="mt-3 text-secondary">正在加载钱包数据...</p>
+    </div>
+
+    <!-- 钱包内容 -->
+    <div id="wallet-content" style="display: none;">
+        <!-- 地址卡片 -->
+        <div class="card mb-4">
+            <div class="card-body">
+                <div class="row align-items-center">
+                    <div class="col-md-8">
+                        <div class="d-flex align-items-center mb-2">
+                            <span class="badge-score me-3" id="wallet-score-badge">-</span>
+                            <span class="text-secondary">雷达评分</span>
+                        </div>
+                        <h4 class="mb-2" style="font-family: monospace;" id="wallet-address">{{ address }}</h4>
+                        <div id="wallet-tags"></div>
+                    </div>
+                    <div class="col-md-4 text-md-end">
+                        <a href="https://polymarket.com/portfolio?address={{ address }}"
+                           target="_blank" class="btn btn-outline-primary btn-sm">
+                            <i class="bi bi-box-arrow-up-right me-1"></i>在 Polymarket 查看
+                        </a>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- 统计卡片 -->
+        <div class="row g-4 mb-4">
+            <div class="col-md-6 col-lg-3">
+                <div class="card stat-card">
+                    <div class="d-flex align-items-center justify-content-between">
+                        <div>
+                            <p class="stat-label">总交易量</p>
+                            <p class="stat-value" id="stat-volume">-</p>
+                        </div>
+                        <div class="stat-icon" style="background-color: #eef2ff; color: #4f46e5;">
+                            <i class="bi bi-currency-dollar"></i>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            <div class="col-md-6 col-lg-3">
+                <div class="card stat-card">
+                    <div class="d-flex align-items-center justify-content-between">
+                        <div>
+                            <p class="stat-label">交易次数</p>
+                            <p class="stat-value" id="stat-trades">-</p>
+                        </div>
+                        <div class="stat-icon" style="background-color: #eff6ff; color: #3b82f6;">
+                            <i class="bi bi-arrow-left-right"></i>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            <div class="col-md-6 col-lg-3">
+                <div class="card stat-card">
+                    <div class="d-flex align-items-center justify-content-between">
+                        <div>
+                            <p class="stat-label">参与市场</p>
+                            <p class="stat-value" id="stat-markets">-</p>
+                        </div>
+                        <div class="stat-icon" style="background-color: #fffbeb; color: #d97706;">
+                            <i class="bi bi-bar-chart-line"></i>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            <div class="col-md-6 col-lg-3">
+                <div class="card stat-card">
+                    <div class="d-flex align-items-center justify-content-between">
+                        <div>
+                            <p class="stat-label">胜率</p>
+                            <p class="stat-value" id="stat-winrate">-</p>
+                        </div>
+                        <div class="stat-icon" style="background-color: #f0fdf4; color: #16a34a;">
+                            <i class="bi bi-trophy"></i>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- 详情卡片 -->
+        <div class="row g-4 mb-4">
+            <!-- 交易统计 -->
+            <div class="col-lg-6">
+                <div class="card h-100">
+                    <div class="card-header">
+                        <i class="bi bi-graph-up me-2"></i>交易统计
+                    </div>
+                    <div class="card-body">
+                        <table class="table table-borderless mb-0">
+                            <tbody>
+                                <tr>
+                                    <td class="text-secondary">首次交易</td>
+                                    <td class="text-end fw-medium" id="detail-first-trade">-</td>
+                                </tr>
+                                <tr>
+                                    <td class="text-secondary">平均交易金额</td>
+                                    <td class="text-end fw-medium" id="detail-avg-size">-</td>
+                                </tr>
+                                <tr>
+                                    <td class="text-secondary">最大交易金额</td>
+                                    <td class="text-end fw-medium" id="detail-max-size">-</td>
+                                </tr>
+                                <tr>
+                                    <td class="text-secondary">已分析交易</td>
+                                    <td class="text-end fw-medium" id="detail-analyzed">-</td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 盈亏统计 -->
+            <div class="col-lg-6">
+                <div class="card h-100">
+                    <div class="card-header">
+                        <i class="bi bi-cash-stack me-2"></i>盈亏统计
+                    </div>
+                    <div class="card-body">
+                        <table class="table table-borderless mb-0">
+                            <tbody>
+                                <tr>
+                                    <td class="text-secondary">总盈亏</td>
+                                    <td class="text-end fw-medium" id="detail-total-pnl">-</td>
+                                </tr>
+                                <tr>
+                                    <td class="text-secondary">未实现盈亏</td>
+                                    <td class="text-end fw-medium" id="detail-unrealized-pnl">-</td>
+                                </tr>
+                                <tr>
+                                    <td class="text-secondary">当前持仓数</td>
+                                    <td class="text-end fw-medium" id="detail-positions">-</td>
+                                </tr>
+                                <tr>
+                                    <td class="text-secondary">盈利 / 亏损仓位</td>
+                                    <td class="text-end fw-medium" id="detail-pnl-ratio">-</td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- 最近交易 -->
+        <div class="card">
+            <div class="card-header d-flex justify-content-between align-items-center">
+                <span><i class="bi bi-clock-history me-2"></i>最近交易</span>
+            </div>
+            <div class="card-body p-0">
+                <div class="table-responsive">
+                    <table class="table table-hover mb-0">
+                        <thead>
+                            <tr>
+                                <th>时间</th>
+                                <th>市场</th>
+                                <th>方向</th>
+                                <th>金额</th>
+                                <th>价格</th>
+                            </tr>
+                        </thead>
+                        <tbody id="trades-body">
+                            <tr>
+                                <td colspan="5" class="text-center py-4">
+                                    <div class="spinner-border spinner-border-sm text-primary" role="status"></div>
+                                    <span class="ms-2 text-secondary">加载中...</span>
+                                </td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- 错误状态 -->
+    <div id="error-state" class="card" style="display: none;">
+        <div class="card-body text-center py-5">
+            <i class="bi bi-exclamation-triangle text-warning" style="font-size: 3rem;"></i>
+            <h4 class="mt-3">未找到钱包</h4>
+            <p class="text-secondary">该钱包地址暂无交易数据</p>
+            <a href="/wallets" class="btn btn-primary">返回钱包列表</a>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+    const walletAddress = '{{ address }}';
+
+    async function loadWalletDetail() {
+        try {
+            const response = await fetch(`/api/wallet/${walletAddress}`);
+
+            if (!response.ok) {
+                document.getElementById('loading-state').style.display = 'none';
+                document.getElementById('error-state').style.display = 'block';
+                return;
+            }
+
+            const data = await response.json();
+
+            // 更新评分徽章
+            const scoreBadge = document.getElementById('wallet-score-badge');
+            scoreBadge.textContent = data.radar_score.toFixed(0);
+            scoreBadge.className = 'badge-score ' + Utils.getScoreClass(data.radar_score);
+
+            // 更新地址
+            document.getElementById('wallet-address').textContent = data.address;
+
+            // 更新标签
+            const tagsContainer = document.getElementById('wallet-tags');
+            tagsContainer.innerHTML = (data.tags || []).map(tag =>
+                `<span class="tag">${Utils.getTagDisplay(tag)}</span>`
+            ).join('');
+
+            // 更新统计
+            document.getElementById('stat-volume').textContent = Utils.formatMoney(data.total_volume);
+            document.getElementById('stat-trades').textContent = data.total_trades;
+            document.getElementById('stat-markets').textContent = data.unique_markets;
+            document.getElementById('stat-winrate').textContent =
+                data.win_rate ? (data.win_rate * 100).toFixed(1) + '%' : '-';
+
+            // 更新详情
+            let firstTradeText = data.first_trade ? Utils.formatTime(data.first_trade) : '-';
+            if (!data.is_full_history) {
+                firstTradeText += ` (近${data.analyzed_trades}笔)`;
+            }
+            document.getElementById('detail-first-trade').textContent = firstTradeText;
+            document.getElementById('detail-avg-size').textContent = Utils.formatMoney(data.avg_trade_size);
+            document.getElementById('detail-max-size').textContent = Utils.formatMoney(data.max_trade_size);
+            document.getElementById('detail-analyzed').textContent =
+                data.is_full_history ? data.analyzed_trades : `${data.analyzed_trades} (部分)`;
+
+            // 盈亏详情
+            const pnlClass = data.total_pnl >= 0 ? 'text-success' : 'text-danger';
+            document.getElementById('detail-total-pnl').innerHTML =
+                `<span class="${pnlClass}">${data.total_pnl >= 0 ? '+' : ''}${Utils.formatMoney(data.total_pnl)}</span>`;
+            document.getElementById('detail-unrealized-pnl').innerHTML =
+                `<span class="${data.unrealized_pnl >= 0 ? 'text-success' : 'text-danger'}">${data.unrealized_pnl >= 0 ? '+' : ''}${Utils.formatMoney(data.unrealized_pnl)}</span>`;
+            document.getElementById('detail-positions').textContent = data.current_positions;
+            document.getElementById('detail-pnl-ratio').innerHTML =
+                `<span class="text-success">${data.profitable_positions}</span> / <span class="text-danger">${data.losing_positions}</span>`;
+
+            // 显示内容
+            document.getElementById('loading-state').style.display = 'none';
+            document.getElementById('wallet-content').style.display = 'block';
+
+            // 加载最近交易
+            loadRecentTrades();
+
+        } catch (error) {
+            console.error('加载钱包详情失败:', error);
+            document.getElementById('loading-state').style.display = 'none';
+            document.getElementById('error-state').style.display = 'block';
+        }
+    }
+
+    async function loadRecentTrades() {
+        try {
+            const response = await fetch(`/api/trades?wallet=${walletAddress}&hours=168&limit=20`);
+            const data = await response.json();
+
+            const tbody = document.getElementById('trades-body');
+
+            if (data.items.length === 0) {
+                tbody.innerHTML = '<tr><td colspan="5" class="text-center py-4 text-secondary">暂无交易记录</td></tr>';
+                return;
+            }
+
+            tbody.innerHTML = data.items.map(trade => `
+                <tr>
+                    <td class="text-secondary">${Utils.formatTime(trade.timestamp)}</td>
+                    <td class="text-truncate" style="max-width: 200px;" title="${trade.market_title}">
+                        ${trade.market_title || '-'}
+                    </td>
+                    <td>
+                        <span class="${trade.side === 'BUY' ? 'text-success' : 'text-danger'}">
+                            <i class="bi bi-${trade.side === 'BUY' ? 'arrow-up' : 'arrow-down'}"></i>
+                            ${Utils.getSideText(trade.side)}
+                        </span>
+                    </td>
+                    <td>${Utils.formatMoney(trade.usdc_size)}</td>
+                    <td>${trade.price ? trade.price.toFixed(2) : '-'}</td>
+                </tr>
+            `).join('');
+
+        } catch (error) {
+            console.error('加载交易记录失败:', error);
+            document.getElementById('trades-body').innerHTML =
+                '<tr><td colspan="5" class="text-center py-4 text-danger">加载失败</td></tr>';
+        }
+    }
+
+    function refreshWallet() {
+        document.getElementById('loading-state').style.display = 'block';
+        document.getElementById('wallet-content').style.display = 'none';
+        document.getElementById('error-state').style.display = 'none';
+        loadWalletDetail();
+    }
+
+    // 初始化
+    document.addEventListener('DOMContentLoaded', loadWalletDetail);
+</script>
+{% endblock %}
